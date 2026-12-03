@@ -17,6 +17,16 @@ def bg(b,W,H):
     for y in range(H):
         t=y/H; col=tuple(int(c["bg"][i]*(1-t)+c["bg2"][i]*t) for i in range(3)); px.line([(0,y),(W,y)],fill=col)
     return im
+def photo_bg(b,path,W,H):
+    im=Image.open(path).convert("RGB"); r=max(W/im.width,H/im.height)
+    im=im.resize((int(im.width*r)+1,int(im.height*r)+1),Image.LANCZOS)
+    l=(im.width-W)//2; t=(im.height-H)//2; im=im.crop((l,t,l+W,t+H))
+    col=(17,17,17) if b=="oc" else (10,48,52)
+    ov=Image.new("RGB",(W,H),col)
+    mask=Image.new("L",(W,H)); m=ImageDraw.Draw(mask)
+    for y in range(H):  # lighter at top, heavier where text sits
+        a=int(255*(0.68+0.14*min(1,y/H*1.6))); m.line([(0,y),(W,y)],fill=a)
+    return Image.composite(ov,im,mask)
 def wrap(d,text,font,maxw):
     words=text.split(); lines=[]; cur=""
     for w in words:
@@ -25,8 +35,10 @@ def wrap(d,text,font,maxw):
         else: lines.append(cur); cur=w
     if cur: lines.append(cur)
     return lines
-def render(brand,text,out,W=1080,H=1350,review=False,y0=None):
-    c=BRANDS[brand]; im=bg(brand,W,H); d=ImageDraw.Draw(im)
+def render(brand,text,out,W=1080,H=1350,review=False,y0=None,photo=None):
+    c=dict(BRANDS[brand])
+    if photo: c['txt']=(248,248,244); c['sub']=(225,225,220); c['acct']=(120,215,222) if brand=='pss' else (225,80,85)
+    im=photo_bg(brand,photo,W,H) if photo else bg(brand,W,H); d=ImageDraw.Draw(im)
     segs=[s.strip() for s in text.split("•")]
     mx=90; maxw=W-2*mx
     safe_top=260 if H>1400 else 110; safe_bot=H-(360 if H>1400 else 150)
@@ -56,10 +68,11 @@ def render(brand,text,out,W=1080,H=1350,review=False,y0=None):
     d.text((mx,safe_bot+20),c["site"],font=F("Medium",34),fill=c["acc"])
     if y0 is None:
         block=y-ystart; top=safe_top+((safe_bot-safe_top)-block)//2
-        return render(brand,text,out,W,H,review,y0=max(top,safe_top+50))
+        return render(brand,text,out,W,H,review,y0=max(top,safe_top+50),photo=photo)
     d.rectangle([mx,ystart-50,mx+90,ystart-42],fill=c["acc"])
     im.save(out,"JPEG",quality=92); print(out,im.size,"text_end_y",y,"limit",safe_bot)
 if __name__=="__main__":
     brand,text,out,kind,rev=sys.argv[1:6]
+    photo=sys.argv[6] if len(sys.argv)>6 else None
     W,H=(1080,1350) if kind=="feed" else (1080,1920)
-    render(brand,text,out,W,H,rev=="1")
+    render(brand,text,out,W,H,rev=="1",photo=photo)
