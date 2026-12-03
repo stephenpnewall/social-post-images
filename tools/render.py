@@ -34,7 +34,13 @@ def add_logo(im,brand,photo,W,H,top):
     name={"oc":"oc-reverse.png"}.get(brand)
     if brand=="pss": name="pss-white-a.png" if photo else "pss-colour.png"
     p=os.path.join(LOGO_DIR,name); lg=Image.open(p).convert("RGBA")
-    if brand=="pss" and not photo:  # colour logo has white bg: multiply onto pale background
+    if brand=="pss" and not photo:  # plain PSS: white logo on a brand-teal band
+        lg=Image.open(os.path.join(LOGO_DIR,"pss-white-a.png")).convert("RGBA"); lg=lg.crop(lg.getchannel("A").getbbox())
+        w=380; lg=lg.resize((w,int(lg.height*w/lg.width)),Image.LANCZOS)
+        bh=lg.height+90; by=0 if H<1400 else 200
+        ImageDraw.Draw(im).rectangle([0,by,W,by+bh],fill=(52,165,173))
+        im.paste(lg,(90,by+45),lg); return
+    if False:
         lg=lg.convert("RGB"); bb=ImageChops.invert(lg.convert("L")).getbbox(); lg=lg.crop(bb)
         w=380; lg=lg.resize((w,int(lg.height*w/lg.width)),Image.LANCZOS)
         reg=im.crop((90,top,90+lg.width,top+lg.height)); im.paste(ImageChops.multiply(reg,lg),(90,top)); return
