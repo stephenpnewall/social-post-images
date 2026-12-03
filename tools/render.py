@@ -27,6 +27,20 @@ def photo_bg(b,path,W,H):
     for y in range(H):  # lighter at top, heavier where text sits
         a=int(255*(0.68+0.14*min(1,y/H*1.6))); m.line([(0,y),(W,y)],fill=a)
     return Image.composite(ov,im,mask)
+import os
+LOGO_DIR=os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","assets","logos")
+def add_logo(im,brand,photo,W,H,top):
+    from PIL import ImageChops
+    name={"oc":"oc-reverse.png"}.get(brand)
+    if brand=="pss": name="pss-white-a.png" if photo else "pss-colour.png"
+    p=os.path.join(LOGO_DIR,name); lg=Image.open(p).convert("RGBA")
+    if brand=="pss" and not photo:  # colour logo has white bg: multiply onto pale background
+        lg=lg.convert("RGB"); bb=ImageChops.invert(lg.convert("L")).getbbox(); lg=lg.crop(bb)
+        w=380; lg=lg.resize((w,int(lg.height*w/lg.width)),Image.LANCZOS)
+        reg=im.crop((90,top,90+lg.width,top+lg.height)); im.paste(ImageChops.multiply(reg,lg),(90,top)); return
+    bb=lg.getchannel("A").getbbox(); lg=lg.crop(bb)
+    w=380 if brand=="pss" else 420
+    lg=lg.resize((w,int(lg.height*w/lg.width)),Image.LANCZOS); im.paste(lg,(90,top),lg)
 def wrap(d,text,font,maxw):
     words=text.split(); lines=[]; cur=""
     for w in words:
@@ -35,7 +49,7 @@ def wrap(d,text,font,maxw):
         else: lines.append(cur); cur=w
     if cur: lines.append(cur)
     return lines
-def render(brand,text,out,W=1080,H=1350,review=False,y0=None,photo=None):
+def render(brand,text,out,W=1080,H=1350,review=False,y0=None,photo=None,logo=False):
     c=dict(BRANDS[brand])
     if photo: c['txt']=(248,248,244); c['sub']=(225,225,220); c['acct']=(120,215,222) if brand=='pss' else (225,80,85)
     im=photo_bg(brand,photo,W,H) if photo else bg(brand,W,H); d=ImageDraw.Draw(im)
@@ -68,11 +82,13 @@ def render(brand,text,out,W=1080,H=1350,review=False,y0=None,photo=None):
     d.text((mx,safe_bot+20),c["site"],font=F("Medium",34),fill=c["acc"])
     if y0 is None:
         block=y-ystart; top=safe_top+((safe_bot-safe_top)-block)//2
-        return render(brand,text,out,W,H,review,y0=max(top,safe_top+50),photo=photo)
+        return render(brand,text,out,W,H,review,y0=max(top,safe_top+50),photo=photo,logo=logo)
     d.rectangle([mx,ystart-50,mx+90,ystart-42],fill=c["acc"])
+    if logo: add_logo(im,brand,photo,W,H,safe_top-20)
     im.save(out,"JPEG",quality=92); print(out,im.size,"text_end_y",y,"limit",safe_bot)
 if __name__=="__main__":
     brand,text,out,kind,rev=sys.argv[1:6]
-    photo=sys.argv[6] if len(sys.argv)>6 else None
+    photo=sys.argv[6] if len(sys.argv)>6 and sys.argv[6]!='-' else None
+    logo=len(sys.argv)>7 and sys.argv[7]=='logo'
     W,H=(1080,1350) if kind=="feed" else (1080,1920)
-    render(brand,text,out,W,H,rev=="1",photo=photo)
+    render(brand,text,out,W,H,rev=="1",photo=photo,logo=logo)
